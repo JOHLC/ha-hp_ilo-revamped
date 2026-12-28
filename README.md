@@ -269,4 +269,4 @@ If you find this useful, consider starring the [original upstream repo](https://
 
 ## Python client maintenance
 
-This fork includes the client module from [python-hpilo 4.4.3](https://pypi.org/project/python-hpilo/4.4.3/) as `_hpilo.py`. Three string literals use raw strings to avoid Python 3.14 syntax warnings. The original package supplies `hpilo_fw`. Keep the two versions aligned until upstream ships the fix, then remove the local copy and restore direct imports. See `hpilo-COPYING` and `hpilo-LICENSE` in the integration directory for attribution and Apache 2.0 terms.
+This fork includes the client module from [python-hpilo 4.4.3](https://pypi.org/project/python-hpilo/4.4.3/) as `_hpilo.py`. Three string literals use raw strings to avoid Python 3.14 syntax warnings. The original package supplies `hpilo_fw`. Home Assistant selects a compatible package starting at 4.4.3. When upstream ships the escape fixes, verify the new minimum version, remove the local copy and restore direct imports. See `hpilo-COPYING` and `hpilo-LICENSE` in the integration directory for attribution and Apache 2.0 terms.

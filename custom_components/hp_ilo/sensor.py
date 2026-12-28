@@ -112,26 +112,13 @@ async def async_setup_entry(
     connections = {(CONNECTION_UPNP, unique_id)}
     identifiers = {(DOMAIN, unique_id)}
     data = coordinator.data
-    # Supply optional fields at construction for both dict and dataclass DeviceInfo.
-    metadata = {}
-    firmware = (data.health or {}).get("firmware_information") or {}
-    if "iLO" in firmware:
-        metadata["sw_version"] = firmware["iLO"]
-    if data.fw_version and "firmware_version" in data.fw_version:
-        metadata["sw_version"] = data.fw_version["firmware_version"]
-    for record in data.host_data or ():
-        if record.get("type") == 0:
-            metadata["hw_version"] = f"{record.get('Family', '')} {record.get('Date', '')}"
-        elif record.get("type") == 1:
-            metadata["model"] = record.get("Product Name")
-
     device_info = DeviceInfo(
         name=device_name,
         manufacturer="Hewlett Packard Enterprise",
         configuration_url=configuration_url,
         connections=connections,
         identifiers=identifiers,
-        **metadata,
+        **data.device_metadata(),
     )
 
     sensors: list[SensorEntity] = []

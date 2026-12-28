@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import timedelta
 import logging
 from typing import Any
-from xml.etree import ElementTree
 
 from . import _hpilo as hpilo
 
@@ -23,68 +22,6 @@ from homeassistant.helpers.update_coordinator import (
 from .const import CONF_SCAN_INTERVAL, POLL_DEFAULTS, ILO_GEN_UNKNOWN, ILO_GEN_3, ILO_GEN_4, ILO_GEN_5, ILO_GEN_6
 
 _LOGGER = logging.getLogger(__name__)
-
-# ---------------------------------------------------------------------------
-# Debug logging patch
-# ---------------------------------------------------------------------------
-
-def _xml_to_str(xml_element) -> str:
-    """Safely serialise an ElementTree element (or list of them) to a string."""
-    if xml_element is None:
-        return "(none)"
-    try:
-        if isinstance(xml_element, (list, tuple)):
-            return "\n".join(
-                ElementTree.tostring(e, encoding="unicode") for e in xml_element
-            )
-        if hasattr(xml_element, "tag"):
-            return ElementTree.tostring(xml_element, encoding="unicode")
-    except Exception:  # noqa: BLE001
-        pass
-    return str(xml_element)
-
-
-def _patch_ilo_debug_logging(ilo_obj: hpilo.Ilo) -> None:
-    """Monkey-patch hpilo.Ilo to log every RIBCL request/response pair.
-
-    Wraps hpilo.Ilo._request — the single chokepoint for all RIBCL XML
-    traffic.  Applied at the *instance* level so other Ilo objects are
-    unaffected.  Only called when the logger is at DEBUG level, so there
-    is zero overhead in normal operation.
-    """
-    original_request = ilo_obj._request
-
-    def _logged_request(xml, progress=None):
-        try:
-            if hasattr(ElementTree, "tostringlist"):
-                raw = b"\r\n".join(ElementTree.tostringlist(xml)) + b"\r\n"
-            else:
-                raw = ElementTree.tostring(xml)
-            _LOGGER.debug(
-                "[HP iLO REQUEST → %s:%s]\n%s",
-                ilo_obj.hostname,
-                ilo_obj.port,
-                raw.decode("utf-8", errors="replace"),
-            )
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug(
-                "[HP iLO REQUEST → %s:%s] (could not serialise: %s)",
-                ilo_obj.hostname, ilo_obj.port, exc,
-            )
-
-        header, response = original_request(xml, progress=progress)
-
-        _LOGGER.debug(
-            "[HP iLO RESPONSE ← %s:%s]\nheader=%s\n%s",
-            ilo_obj.hostname,
-            ilo_obj.port,
-            header,
-            _xml_to_str(response),
-        )
-        return header, response
-
-    ilo_obj._request = _logged_request
-
 
 # ---------------------------------------------------------------------------
 # iLO generation detection
@@ -418,6 +355,23 @@ class HpIloData:
     # Raw iLO connection for commands (buttons, switch actions)
     ilo: hpilo.Ilo | None = None
 
+    def device_metadata(self) -> dict[str, Any]:
+        """Resolve firmware and SMBIOS fields before building DeviceInfo."""
+        # Supply optional fields at construction for both dict and dataclass DeviceInfo.
+        metadata: dict[str, Any] = {}
+        firmware = (self.health or {}).get("firmware_information") or {}
+        if "iLO" in firmware:
+            metadata["sw_version"] = firmware["iLO"]
+        if self.fw_version and "firmware_version" in self.fw_version:
+            metadata["sw_version"] = self.fw_version["firmware_version"]
+        for record in self.host_data or ():
+            if record.get("type") == 0:
+                metadata["hw_version"] = f"{record.get('Family', '')} {record.get('Date', '')}"
+            elif record.get("type") == 1:
+                metadata["model"] = record.get("Product Name")
+
+        return metadata
+
 
 # ---------------------------------------------------------------------------
 # Coordinator
@@ -471,27 +425,13 @@ class HpIloDataUpdateCoordinator(DataUpdateCoordinator[HpIloData]):
             raise UpdateFailed(f"iLO error: {err}") from err
 
     def _create_ilo(self) -> hpilo.Ilo:
-        """Instantiate an hpilo.Ilo, optionally attaching the debug logger.
-
-        When the integration logger is at DEBUG level, every RIBCL request and
-        response is written to the Home Assistant log.  There is zero overhead
-        when debug logging is disabled.
-        """
-        ilo = hpilo.Ilo(
+        """Keep credentials and raw management payloads out of debug logs."""
+        return hpilo.Ilo(
             hostname=self.host,
             login=self.username,
             password=self.password,
             port=self.port,
         )
-        if _LOGGER.isEnabledFor(logging.DEBUG):
-            _LOGGER.debug(
-                "Debug logging enabled for HP iLO at %s:%s — "
-                "all RIBCL requests and responses will be logged.",
-                self.host,
-                self.port,
-            )
-            _patch_ilo_debug_logging(ilo)
-        return ilo
 
     def _fetch_data(self) -> HpIloData:
         """Fetch all data from HP iLO (runs in executor thread).

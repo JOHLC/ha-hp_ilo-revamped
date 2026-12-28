@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-import hpilo
+from . import _hpilo as hpilo
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry

@@ -266,3 +266,7 @@ Health/config entities not in diagnostics panel | EntityCategory.DIAGNOSTIC appl
 This project is a fork of [chkuendig/hass-hp_ilo-beta](https://github.com/chkuendig/hass-hp_ilo-beta) by [@chkuendig](https://github.com/chkuendig). The original repository is the upstream source for this integration and all foundational work belongs to its author. This fork continues development from the `feature/diagnostic-sensor-entities` branch.
 
 If you find this useful, consider starring the [original upstream repo](https://github.com/chkuendig/hass-hp_ilo-beta) as well.
+
+## Python client maintenance
+
+This fork includes the client module from [python-hpilo 4.4.3](https://pypi.org/project/python-hpilo/4.4.3/) as `_hpilo.py`. Three string literals use raw strings to avoid Python 3.14 syntax warnings. The original package supplies `hpilo_fw`. Home Assistant selects a compatible package starting at 4.4.3. When upstream ships the escape fixes, verify the new minimum version, remove the local copy and restore direct imports. See `hpilo-COPYING` and `hpilo-LICENSE` in the integration directory for attribution and Apache 2.0 terms.

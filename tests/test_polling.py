@@ -7,7 +7,6 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
-import hpilo
 import voluptuous as vol
 
 
@@ -51,6 +50,7 @@ def load_modules():
 
 
 coordinator, flow = load_modules()
+hpilo = coordinator.hpilo
 
 
 class PollTests(unittest.TestCase):
@@ -72,6 +72,23 @@ class PollTests(unittest.TestCase):
         with patch.object(coordinator, "monotonic", return_value=seconds):
             data = self.c._fetch_data()
         return data, {call[0] for call in self.api.method_calls}
+
+    def test_device_metadata(self):
+        data = coordinator.HpIloData()
+        self.assertEqual(data.device_metadata(), {})
+        data.health = {"firmware_information": {"iLO": "1.2"}}
+        self.assertEqual(data.device_metadata(), {"sw_version": "1.2"})
+        data.host_data = [{"type": 0, "Family": "A", "Date": "2026"},
+                          {"type": 1, "Product Name": "Test server"}]
+        data.fw_version = {"firmware_version": "1.3"}
+        self.assertEqual(data.device_metadata(), {
+            "model": "Test server", "hw_version": "A 2026", "sw_version": "1.3"
+        })
+
+    def test_debug_keeps_client_request_handler(self):
+        with patch.object(coordinator._LOGGER, "isEnabledFor", return_value=True):
+            client = coordinator.HpIloDataUpdateCoordinator._create_ilo(self.c)
+        self.assertNotIn("_request", vars(client))
 
     def test_schedule(self):
         first, calls = self.poll(0)

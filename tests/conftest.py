@@ -2,7 +2,7 @@
 from unittest.mock import patch, MagicMock
 
 import pytest
-import hpilo
+from custom_components.hp_ilo import _hpilo as hpilo
 
 from .const import (
     MOCK_ILO_HOST_DATA,
@@ -35,7 +35,7 @@ def skip_notifications_fixture():
 @pytest.fixture(name="mock_hpilo")
 def mock_hpilo_fixture():
     """Mock hpilo.Ilo client."""
-    with patch("hpilo.Ilo") as mock_ilo_class:
+    with patch.object(hpilo, "Ilo") as mock_ilo_class:
         mock_ilo = MagicMock()
         mock_ilo.get_fw_version.return_value = MOCK_ILO_FW_VERSION
         mock_ilo.get_host_data.return_value = MOCK_ILO_HOST_DATA
@@ -48,7 +48,7 @@ def mock_hpilo_fixture():
 @pytest.fixture(name="mock_hpilo_auth_error")
 def mock_hpilo_auth_error_fixture():
     """Mock hpilo.Ilo client with authentication error."""
-    with patch("hpilo.Ilo") as mock_ilo_class:
+    with patch.object(hpilo, "Ilo") as mock_ilo_class:
         mock_ilo_class.side_effect = hpilo.IloLoginFailed("Invalid credentials")
         yield mock_ilo_class
 
@@ -57,7 +57,7 @@ def mock_hpilo_auth_error_fixture():
 @pytest.fixture(name="mock_hpilo_connection_error")
 def mock_hpilo_connection_error_fixture():
     """Mock hpilo.Ilo client with connection error."""
-    with patch("hpilo.Ilo") as mock_ilo_class:
+    with patch.object(hpilo, "Ilo") as mock_ilo_class:
         mock_ilo_class.side_effect = hpilo.IloCommunicationError("Cannot connect")
         yield mock_ilo_class
 

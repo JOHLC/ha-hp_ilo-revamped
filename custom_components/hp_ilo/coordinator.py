@@ -11,7 +11,7 @@ import logging
 from typing import Any
 from xml.etree import ElementTree
 
-import hpilo
+from . import _hpilo as hpilo
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant

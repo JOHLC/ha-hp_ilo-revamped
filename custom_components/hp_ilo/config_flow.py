@@ -2,13 +2,13 @@
 import logging
 from urllib.parse import urlparse
 import voluptuous as vol
-import hpilo
+from . import _hpilo as hpilo
 
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo, ATTR_UPNP_FRIENDLY_NAME, ATTR_UPNP_MODEL_NAME
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.const import (
-    CONF_HOST, CONF_NAME, CONF_DESCRIPTION, ATTR_CONFIGURATION_URL,
+    CONF_HOST, CONF_NAME, CONF_DESCRIPTION,
     CONF_PORT, CONF_PROTOCOL, CONF_UNIQUE_ID, CONF_USERNAME, CONF_PASSWORD,
 )
 from .sensor import SENSOR_TYPES, DOMAIN
@@ -91,7 +91,7 @@ class HpIloFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_UNIQUE_ID: discovery_info.ssdp_udn,
             "ilo_gen": ILO_GEN_UNKNOWN,
         }
-        self.context[ATTR_CONFIGURATION_URL] = (
+        self.context["configuration_url"] = (
             parsed_url.scheme + "://" + parsed_url.netloc
         )
 

@@ -5,7 +5,7 @@ import logging
 import re
 from typing import Any
 
-import hpilo
+from . import _hpilo as hpilo
 import voluptuous as vol
 
 from homeassistant.helpers import template
@@ -111,16 +111,30 @@ async def async_setup_entry(
 
     connections = {(CONNECTION_UPNP, unique_id)}
     identifiers = {(DOMAIN, unique_id)}
+    data = coordinator.data
+    # Supply optional fields at construction for both dict and dataclass DeviceInfo.
+    metadata = {}
+    firmware = (data.health or {}).get("firmware_information") or {}
+    if "iLO" in firmware:
+        metadata["sw_version"] = firmware["iLO"]
+    if data.fw_version and "firmware_version" in data.fw_version:
+        metadata["sw_version"] = data.fw_version["firmware_version"]
+    for record in data.host_data or ():
+        if record.get("type") == 0:
+            metadata["hw_version"] = f"{record.get('Family', '')} {record.get('Date', '')}"
+        elif record.get("type") == 1:
+            metadata["model"] = record.get("Product Name")
+
     device_info = DeviceInfo(
         name=device_name,
         manufacturer="Hewlett Packard Enterprise",
         configuration_url=configuration_url,
         connections=connections,
         identifiers=identifiers,
+        **metadata,
     )
 
     sensors: list[SensorEntity] = []
-    data = coordinator.data
 
     # ------------------------------------------------------------------ health
     if data.health:
@@ -197,12 +211,9 @@ async def async_setup_entry(
             _LOGGER.info("Adding sensor for BIOS Hardware Status")
             sensors.append(HpIloBiosHardwareSensor(coordinator, entry, device_info))
 
-        # Enrich device_info from firmware_information block inside health
+        # Create sensors for the other firmware components.
         if 'firmware_information' in health:
             fw_info = health['firmware_information']
-            if 'iLO' in fw_info:
-                device_info['sw_version'] = fw_info['iLO']
-
             # Explicit label overrides for known keys; all other keys get a
             # cleaned-up label automatically so new firmware components are
             # always picked up regardless of server generation.
@@ -240,21 +251,10 @@ async def async_setup_entry(
                         coordinator, entry, device_info, subsystem_key, label
                     ))
 
-    # ---------------------------------------------------------------- host data
-    if data.host_data:
-        for smbios_value in data.host_data:
-            if smbios_value.get('type') == 0:
-                device_info['hw_version'] = f"{smbios_value.get('Family', '')} {smbios_value.get('Date', '')}"
-            if smbios_value.get('type') == 1:
-                device_info['model'] = smbios_value.get('Product Name')
-
     # --------------------------------------------------------------- fw version
     if data.fw_version:
         _LOGGER.info("Adding sensor for iLO Firmware")
         sensors.append(HpIloFirmwareSensor(coordinator, entry, device_info))
-        # Also enrich device_info
-        if 'firmware_version' in data.fw_version:
-            device_info['sw_version'] = data.fw_version['firmware_version']
 
     # ------------------------------------------------------------ power sensors
     if data.power_on_time is not None:

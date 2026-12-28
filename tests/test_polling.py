@@ -7,7 +7,6 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
-import hpilo
 import voluptuous as vol
 
 
@@ -51,6 +50,7 @@ def load_modules():
 
 
 coordinator, flow = load_modules()
+hpilo = coordinator.hpilo
 
 
 class PollTests(unittest.TestCase):
